@@ -1,0 +1,359 @@
+openapi: 3.0.3
+info:
+  title: User Management API
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@example.com
+  description: |
+    API for creating, retrieving, updating, and deleting users.
+    The create-user endpoint is public; all other endpoints require a JWT bearer token.
+servers:
+  - url: https://api.example.com
+    description: Production server
+security:
+  - bearerAuth: []
+tags:
+  - name: Users
+    description: User management operations
+paths:
+  /users:
+    post:
+      tags:
+        - Users
+      summary: Create a new user
+      description: |
+        Creates a new user. This endpoint is public and does not require authentication.
+        Returns the created user (never including the password) and a `Location` header
+        pointing to the new user's URL.
+      operationId: createUser
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+            examples:
+              createUser:
+                summary: Valid user creation request
+                value:
+                  firstName: Jane
+                  lastName: Doe
+                  email: jane.doe@example.com
+                  password: S3curePass!
+      responses:
+        '201':
+          description: User created successfully
+          headers:
+            Location:
+              description: URL of the newly created user
+              schema:
+                type: string
+                format: uri-reference
+              example: /users/f47ac10b-58cc-4372-a567-0e02b2c3d479
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              examples:
+                createdUser:
+                  summary: Created user
+                  value:
+                    id: f47ac10b-58cc-4372-a567-0e02b2c3d479
+                    firstName: Jane
+                    lastName: Doe
+                    email: jane.doe@example.com
+                    createdAt: '2024-01-15T10:30:00Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags:
+        - Users
+      summary: Get user details by ID
+      description: Returns the user with the specified ID. Requires JWT bearer authentication.
+      operationId: getUserById
+      responses:
+        '200':
+          description: User retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              examples:
+                user:
+                  summary: User details
+                  value:
+                    id: f47ac10b-58cc-4372-a567-0e02b2c3d479
+                    firstName: Jane
+                    lastName: Doe
+                    email: jane.doe@example.com
+                    createdAt: '2024-01-15T10:30:00Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+        - Users
+      summary: Update user details by ID
+      description: |
+        Updates the details of the user with the specified ID. Requires JWT bearer authentication.
+        At least one updatable field must be provided. The password cannot be updated here.
+      operationId: updateUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+            examples:
+              updateUser:
+                summary: Update name and email
+                value:
+                  firstName: Jane
+                  lastName: Smith
+                  email: jane.smith@example.com
+      responses:
+        '200':
+          description: User updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              examples:
+                updatedUser:
+                  summary: Updated user details
+                  value:
+                    id: f47ac10b-58cc-4372-a567-0e02b2c3d479
+                    firstName: Jane
+                    lastName: Smith
+                    email: jane.smith@example.com
+                    createdAt: '2024-01-15T10:30:00Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+        - Users
+      summary: Delete a user by ID
+      description: Deletes the user with the specified ID. Requires JWT bearer authentication.
+      operationId: deleteUser
+      responses:
+        '204':
+          description: User deleted successfully. No content is returned.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "JWT access token provided as 'Authorization: Bearer <token>'."
+  parameters:
+    UserId:
+      name: id
+      in: path
+      required: true
+      description: Server-generated UUID of the user
+      schema:
+        type: string
+        format: uuid
+      example: f47ac10b-58cc-4372-a567-0e02b2c3d479
+  responses:
+    ValidationError:
+      description: One or more fields are missing or invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            validationError:
+              summary: Validation failed
+              value:
+                code: VALIDATION_ERROR
+                message: Request validation failed
+                details:
+                  - field: email
+                    message: must be a valid email address
+                  - field: password
+                    message: must be between 8 and 16 characters
+    Unauthorized:
+      description: Missing, invalid, or expired JWT bearer token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            unauthorized:
+              summary: Unauthorized
+              value:
+                code: UNAUTHORIZED
+                message: Missing or invalid JWT bearer token
+    NotFound:
+      description: User with the specified ID was not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            userNotFound:
+              summary: User not found
+              value:
+                code: USER_NOT_FOUND
+                message: User not found
+    Conflict:
+      description: A user with the given email already exists
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            emailConflict:
+              summary: Email already exists
+              value:
+                code: EMAIL_ALREADY_EXISTS
+                message: A user with this email already exists
+                details:
+                  - field: email
+                    message: email must be unique
+  schemas:
+    User:
+      type: object
+      description: A user resource. The password is never returned in any response.
+      required:
+        - id
+        - firstName
+        - lastName
+        - email
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Server-generated UUID identifying the user
+          example: f47ac10b-58cc-4372-a567-0e02b2c3d479
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: User's first name
+          example: Jane
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: User's last name
+          example: Doe
+        email:
+          type: string
+          format: email
+          description: User's unique email address
+          example: jane.doe@example.com
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Creation timestamp in RFC 3339 format including timezone information (offset or Z)
+          example: '2024-01-15T10:30:00Z'
+      additionalProperties: false
+    CreateUserRequest:
+      type: object
+      required:
+        - firstName
+        - lastName
+        - email
+        - password
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Jane
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Doe
+        email:
+          type: string
+          format: email
+          description: Must be a valid and unique email address
+          example: jane.doe@example.com
+        password:
+          type: string
+          minLength: 8
+          maxLength: 16
+          writeOnly: true
+          description: Password between 8 and 16 characters. Write-only; never returned in responses.
+          example: S3curePass!
+      additionalProperties: false
+    UpdateUserRequest:
+      type: object
+      description: Fields to update on an existing user. At least one field is required.
+      minProperties: 1
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Jane
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Smith
+        email:
+          type: string
+          format: email
+          description: Must be a valid and unique email address
+          example: jane.smith@example.com
+      additionalProperties: false
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: Machine-readable error code
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          description: Human-readable error message
+          example: Request validation failed
+        details:
+          type: array
+          description: Optional list of field-level errors
+          items:
+            type: object
+            required:
+              - field
+              - message
+            properties:
+              field:
+                type: string
+                example: email
+              message:
+                type: string
+                example: must be a valid email address
+      additionalProperties: false
